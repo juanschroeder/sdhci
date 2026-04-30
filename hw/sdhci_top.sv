@@ -103,8 +103,8 @@ module sdhci_top #(
     .reg2hw    (reg2hw_orig),
     .hw2reg,
     .clear_i   (sd_clear),
-    .buffer_data_port_read_ready_i  (AllowNoncompliantBufferSizes ? buffer_data_port_read_ready  : 1'b1),
-    .buffer_data_port_write_ready_i (AllowNoncompliantBufferSizes ? buffer_data_port_write_ready : 1'b1),
+    .buffer_data_port_read_ready_i  (buffer_data_port_read_ready),
+    .buffer_data_port_write_ready_i (buffer_data_port_write_ready),
     .devmode_i (1'b1)
   );
 
