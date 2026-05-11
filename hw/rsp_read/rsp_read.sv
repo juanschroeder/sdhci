@@ -143,8 +143,10 @@ module rsp_read (
         cnt_clear = 1'b0;
         cnt_en    = 1'b1;
         receiving_o = 1'b1;
-        if (bit_cnt == 8'd6) begin
-          crc_start = 1'b1; // start crc for long response
+        if (long_rsp_i && bit_cnt == 8'd5) begin
+          // crc7_read has a START cycle before CALCULATE. In SHIFT_IN, rsp_ser
+          // is response bit bit_cnt+1, so this makes R2 CRC cover bits 8..134.
+          crc_start = 1'b1;
         end
 
         // shift in response. Start and transmission bit are not needed. Index is not needed for long response
