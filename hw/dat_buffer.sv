@@ -128,6 +128,9 @@ module dat_buffer #(
                                  (AllowNoncompliantBufferSizes ? !reg_full : has_block_space);
       reg_push_data           = buffer_data_port_q_i;
       reg_push                = buffer_data_port_qe_i && buffer_data_port_write_ready_o;
+    end else begin
+      buffer_data_port_read_ready_o  = '1;
+      buffer_data_port_write_ready_o = '1;
     end
 
 
