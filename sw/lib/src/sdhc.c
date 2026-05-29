@@ -822,7 +822,7 @@ sdhc_wait_intr(struct sdhc_host *hp, int mask, int secs)
 	int status, usecs;
 
 	mask |= SDHC_ERROR_INTERRUPT;
-	usecs = secs * 1000000 * 1000;
+	usecs = secs * 1000000;
 	status = hp->intr_status;
 	while ((status & mask) == 0) {
 
