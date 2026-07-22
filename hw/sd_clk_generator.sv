@@ -10,7 +10,8 @@
 `include "defines.svh"
 
 module sd_clk_generator #(
-  parameter int unsigned ClkPreDiv = 2
+  parameter int unsigned ClkPreDiv = 2,
+  parameter bit          InsertRegClkBuf = 1'b0
 )(
   input  logic clk_i,
   input  logic rst_ni,
@@ -104,7 +105,8 @@ module sd_clk_generator #(
   clk_int_div #(
     .DIV_VALUE_WIDTH       (DivWidth),
     .DEFAULT_DIV_VALUE     (2),
-    .ENABLE_CLOCK_IN_RESET (1'b0)
+    .ENABLE_CLOCK_IN_RESET (1'b0),
+    .INSERT_REGIONAL_CLK_BUF(InsertRegClkBuf)
   ) i_clk_int_div (
     .clk_i,
     .rst_ni,
