@@ -27,6 +27,9 @@ module sdhci_top #(
   parameter int unsigned       ClkPreDiv   = 2,
   // Optional Xilinx 7-series BUFH hop between the internal clock muxes.
   parameter bit                InsertRegClkBuf = 1'b0,
+  // Optional timing cut from the SDHCI register file into dat_wrap. Only the
+  // block-size value is delayed; command and transfer-mode fields stay live.
+  parameter bit                CutDataRegPath = 1'b0,
 
   parameter int unsigned TimeoutDivider = 1, // by how much to divide clk_i to get the timeout count frequency,
                                     // see dat_timeout for details
@@ -111,6 +114,26 @@ module sdhci_top #(
   );
 
   logic  sd_cmd_dat_busy;
+  sdhci_reg_pkg::sdhci_reg2hw_t reg2hw_dat;
+
+  if (CutDataRegPath) begin : gen_cut_data_reg_path
+    logic [11:0] block_size_q;
+
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        block_size_q <= '0;
+      end else begin
+        block_size_q <= reg2hw.block_size.transfer_block_size.q;
+      end
+    end
+
+    always_comb begin
+      reg2hw_dat = reg2hw;
+      reg2hw_dat.block_size.transfer_block_size.q = block_size_q;
+    end
+  end else begin : gen_no_cut_data_reg_path
+    assign reg2hw_dat = reg2hw;
+  end
 
   `writable_reg_t([15:0]) block_count_hw;
 
@@ -266,7 +289,7 @@ module sdhci_top #(
     .request_cmd12_o (request_cmd12),
     .pause_sd_clk_o  (pause_sd_clk),
 
-    .reg2hw_i (reg2hw),
+    .reg2hw_i (reg2hw_dat),
 
     .data_crc_error_o        (hw2reg.error_interrupt_status.data_crc_error),
     .data_end_bit_error_o    (hw2reg.error_interrupt_status.data_end_bit_error),
