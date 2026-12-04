@@ -22,8 +22,8 @@ module sd_clk_generator #(
   input  logic pause_sd_clk_i,
   output logic sd_clk_o,
 
-  output logic clk_en_p_o, // high for one clk_i cycle when sd_clk_o rises
-  output logic clk_en_n_o, // high for one clk_i cycle when sd_clk_o falls
+  output logic clk_en_p_o, // one clk_i cycle for a divider-generated rising edge
+  output logic clk_en_n_o, // one clk_i cycle for a divider-generated falling edge
 
   output logic div_1_o,   // always low; hardware enforces a minimum divide-by-2 SD clock
 
@@ -87,49 +87,48 @@ module sd_clk_generator #(
   end
   `FFARNC(div_q, div_d, clear_i, MinDiv, clk_i, rst_ni);
 
-  logic [DivWidth-1:0] cycle_count;
-  logic div_ready, div_loaded_q, div_loaded_d;
+  // The SD clock is a registered data output, not an internal clock domain.
+  // Count system-clock cycles directly. Pausing freezes both the pad level
+  // and its phase, so it cannot create an edge or shorten a half period.
+  logic divider_stable_q;
+  `FFARNC(divider_stable_q, (div_d == div_q), clear_i, 1'b0, clk_i, rst_ni);
+
+  logic [DivWidth-1:0] half_count_q, half_count_d;
+  logic sd_clk_data_d, sd_clk_data_q;
+  logic sd_clock_enabled, toggle_clock, edge_event_q;
+  logic [DivWidth-1:0] half_period_reload;
+  assign sd_clock_enabled = reg2hw_i.clock_control.sd_clock_enable.q;
+  assign half_period_reload = (div_q >> 1) - 1'b1;
   always_comb begin
-    div_loaded_d = div_loaded_q;
-    if (div_d != div_q) begin
-      div_loaded_d = 1'b0;
-    end else if (div_ready) begin
-      div_loaded_d = 1'b1;
+    half_count_d = half_count_q;
+    sd_clk_data_d = sd_clk_data_q;
+    toggle_clock = 1'b0;
+    if (!sd_clock_enabled || !divider_stable_q) begin
+      half_count_d = half_period_reload;
+      sd_clk_data_d = 1'b1;
+    end else if (!pause_sd_clk_i) begin
+      if (half_count_q == '0) begin
+        half_count_d = half_period_reload;
+        sd_clk_data_d = !sd_clk_data_q;
+        toggle_clock = 1'b1;
+      end else begin
+        half_count_d = half_count_q - 1'b1;
+      end
     end
   end
-  `FFARNC(div_loaded_q, div_loaded_d, clear_i, 1'b0, clk_i, rst_ni);
-
-  logic sd_clk_running;
-  assign sd_clk_running = reg2hw_i.clock_control.sd_clock_enable.q && div_loaded_q && !pause_sd_clk_i;
-
-  clk_int_div #(
-    .DIV_VALUE_WIDTH       (DivWidth),
-    .DEFAULT_DIV_VALUE     (2),
-    .ENABLE_CLOCK_IN_RESET (1'b0),
-    .INSERT_REGIONAL_CLK_BUF(InsertRegClkBuf)
-  ) i_clk_int_div (
-    .clk_i,
-    .rst_ni,
-    .en_i          (sd_clk_running),
-    .test_mode_en_i(1'b0),
-    .div_i         (div_q),
-    .div_valid_i   (!div_loaded_q),
-    .div_ready_o   (div_ready),
-    .clk_o         (),
-    .cycl_count_o  (cycle_count)
-  );
-
-  logic sd_clk_data_d, sd_clk_data_q, sd_clk_data_prev_q;
-  assign sd_clk_data_d = sd_clk_running ? (cycle_count < (div_q >> 1)) : 1'b1;
+  `FFARNC(half_count_q, half_count_d, clear_i, '0, clk_i, rst_ni);
   `FFARNC(sd_clk_data_q, sd_clk_data_d, clear_i, 1'b1, clk_i, rst_ni);
-  `FFARNC(sd_clk_data_prev_q, sd_clk_data_q, clear_i, 1'b1, clk_i, rst_ni);
+  `FFARNC(edge_event_q, toggle_clock, clear_i, 1'b0, clk_i, rst_ni);
 
   assign sd_clk_o    = sd_clk_data_q;
-  assign clk_en_p_o  = sd_clk_running && !sd_clk_data_prev_q &&  sd_clk_data_q;
-  assign clk_en_n_o  = sd_clk_running &&  sd_clk_data_prev_q && !sd_clk_data_q;
+  // Report only divider-generated edges, not the return to idle on disable.
+  // Consumers sample the event on the following system edge; a new pause
+  // must not cancel it or enter their combinational clock-enable paths.
+  assign clk_en_p_o  = edge_event_q &&  sd_clk_data_q;
+  assign clk_en_n_o  = edge_event_q && !sd_clk_data_q;
   assign div_1_o     = 1'b0;
 
-  assign sd_clk_stable_o = '{ de: '1, d: reg2hw_i.clock_control.internal_clock_enable.q && div_loaded_q};
+  assign sd_clk_stable_o = '{ de: '1, d: reg2hw_i.clock_control.internal_clock_enable.q && divider_stable_q};
 
 `ifndef SYNTHESIS
   always_ff @(posedge clk_i or negedge rst_ni) begin
