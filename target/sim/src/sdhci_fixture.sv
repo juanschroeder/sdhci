@@ -58,6 +58,9 @@ module sdhci_fixture #(
   );
 
   sdhci_vip #(
+    .ClkPeriod(ClkPeriod),
+    .TA(ClkPeriod / 4),
+    .TT(3 * ClkPeriod / 4),
     .obi_req_t(sdhci_obi_req_t),
     .obi_rsp_t(sdhci_obi_rsp_t)
   ) vip (
