@@ -292,22 +292,24 @@ module sdhci_sd_driver #(
     logic is_4_bit,
     output logic was_interrupted
   );
+    logic interrupted;
     fork
       fork
         begin
           send_data_block(.block(block), .block_size(block_size), .is_4_bit(is_4_bit));
-          was_interrupted = 1'b0;
+          interrupted = 1'b0;
         end
         begin
           wait_for_cmd_held();
           wait_for_cmd_released();
           // the second cycle after the cmd
           // should be the end bit
-          was_interrupted = 1'b1;
+          interrupted = 1'b1;
         end
       join_any
       disable fork;
     join
+    was_interrupted = interrupted;
     if (was_interrupted) begin
       @(posedge sd_clk_i);
       #(TA);
