@@ -10,8 +10,7 @@
 `include "defines.svh"
 
 module sd_clk_generator #(
-  parameter int unsigned ClkPreDiv = 2,
-  parameter bit          InsertRegClkBuf = 1'b0
+  parameter int unsigned ClkPreDiv = 2
 )(
   input  logic clk_i,
   input  logic rst_ni,

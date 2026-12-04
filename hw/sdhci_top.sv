@@ -25,8 +25,6 @@ module sdhci_top #(
   // predivider folded into the same physical divider as sdclk_frequency_select;
   // advertise clk_i/ClkPreDiv as base_clock_frequency_for_sd_clock.
   parameter int unsigned       ClkPreDiv   = 2,
-  // Optional Xilinx 7-series BUFH hop between the internal clock muxes.
-  parameter bit                InsertRegClkBuf = 1'b0,
   // Optional timing cut from the SDHCI register file into dat_wrap. Only the
   // block-size value is delayed; command and transfer-mode fields stay live.
   parameter bit                CutDataRegPath = 1'b0,
@@ -178,8 +176,7 @@ module sdhci_top #(
 
   logic pause_sd_clk, sd_clk_en_p, sd_clk_en_n, div_1;
   sd_clk_generator #(
-    .ClkPreDiv        (ClkPreDiv),
-    .InsertRegClkBuf  (InsertRegClkBuf)
+    .ClkPreDiv        (ClkPreDiv)
   ) i_sd_clk_generator (
     .clk_i,
     .rst_ni,
