@@ -9,6 +9,7 @@
 module sdhci_fixture #(
     parameter time         ClkPeriod      = 50ns,
     parameter int unsigned RstCycles      = 1,
+    parameter int unsigned ClkPreDiv      = 2,
     parameter int unsigned TimeoutDivider = 1,
     parameter int unsigned BufferNumWords = 256,
     parameter bit          AllowNoncompliantBufferSizes = 1'b0
@@ -32,7 +33,7 @@ module sdhci_fixture #(
       .ObiCfg           (sdhci_obi_cfg),
       .obi_req_t        (sdhci_obi_req_t),
       .obi_rsp_t        (sdhci_obi_rsp_t),
-      .ClkPreDiv        (2),
+      .ClkPreDiv        (ClkPreDiv),
       .NumDebounceCycles(2),
       .BufferNumWords   (BufferNumWords),
       .AllowNoncompliantBufferSizes(AllowNoncompliantBufferSizes),

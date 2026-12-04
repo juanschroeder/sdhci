@@ -64,8 +64,10 @@ sources:
   - target: any(simulation, test)
     files:
       # Level 1
+      - target/sim/src/tb_sd_clk_generator.sv
       - target/sim/src/tb_dat.sv # sd_clk_generator, dat_write, dat_read
       - target/sim/src/tb_dat_buffer_sizes.sv # dat_buffer
+      - target/sim/src/tb_clock_control.sv # clock-control register lifecycle
       - target/sim/src/tb_reg_reset.sv # sdhci_top register reset behavior
       - target/sim/src/tb_driver_crc.sv
       - target/sim/model/sd_crc_7.v
@@ -84,3 +86,6 @@ sources:
       - target/sim/src/tb_cmd_timeout.sv # sdhci_fixture
       - target/sim/src/tb_dat_timeout.sv # sdhci_fixture
       - target/sim/src/tb_block_read.sv # sdhci_fixture
+      - target/sim/src/tb_read_checked.sv # distinct-word read scoreboard
+      - target/sim/src/tb_block_write_checked.sv # sdhci_fixture
+      - target/sim/src/tb_sd_init.sv # sd_card, sdhci_obi_driver
