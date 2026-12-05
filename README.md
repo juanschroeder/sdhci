@@ -140,3 +140,52 @@ Timing met in both synthesis runs:
 For the full compliant variant, the DAT buffer dominates the area. The
 `i_top/i_dat_wrap/i_dat_buffer` hierarchy accounts for 396,383.9118 area units,
 with 392,445.0509 area units under the SRAM implementation.
+
+## SD clock control
+
+All controller logic runs on `clk_i`, the system clock. SDCLK is a slower,
+programmable output to the card. Internal command, response and DAT engines
+use rising/falling edge notifications on the following system-clock edge.
+
+The PIO buffer pauses SDCLK when it cannot supply or accept data. Previously,
+block-size arithmetic and buffer readiness fed that pause request directly into
+command/response clock enables, creating a long combinational timing path.
+The generic `clk_int_div` also introduced clock-gate feedback, although its
+clock output was unused.
+
+A synchronous half-period counter now generates SDCLK as registered data.
+Pausing holds both its level and phase. A registered event records each divider
+toggle, separating buffer backpressure from command/response enables. A later
+pause cannot cancel an edge notification already owed to those engines.
+Disabling SDCLK restores idle high without reporting that administrative
+transition as a divider event.
+
+Software programs the divider with SDCLK disabled. Re-enabling starts with a
+complete high half period. Reset restores idle high and clears pending events.
+Internal Clock Stable reports settled divider configuration, qualified by
+Internal Clock Enable. The effective divider remains even and at least two.
+The obsolete `InsertRegClkBuf` and `CutDataRegPath` options are removed; the
+software register map is unchanged.
+
+### Directed verification
+
+- `tb_sd_clk_generator`: divider encodings, pauses, reset and clock lifecycle.
+- `tb_clock_control`: software-visible clock control and stable readback.
+- `tb_block_write_checked`: distinct payloads, CRC16 and FIFO starvation.
+- `tb_read_checked`: checked single/multi-block reads with distinct words.
+- `tb_sd_init`: initialization against the external card model.
+
+After fetching Bender dependencies and the card model (`make sim`):
+
+```sh
+mkdir -p target/sim/verilator
+bender script verilator -t simulation > target/sim/verilator/files.f
+for tb in tb_sd_clk_generator tb_clock_control tb_block_write_checked tb_read_checked; do
+  verilator --binary --timing --assert -j 2 -Wno-fatal --top-module "$tb" \
+    -f target/sim/verilator/files.f --Mdir "target/sim/verilator/$tb"
+  "target/sim/verilator/$tb/V$tb"
+done
+```
+
+The card-model initialization test needs `../log/` and `../bin/ramdisk2.hex`
+relative to its working directory. An early model `$finish` is not a test pass.
